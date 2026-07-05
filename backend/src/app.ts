@@ -27,13 +27,41 @@ app.use(
   })
 );
 
-// CORS configuration
+// ─── CORS: allow localhost + Cloudflare Tunnel domains ───────────────────────
+const ALLOWED_ORIGINS = [
+  // Local development
+  'http://localhost:5173',
+  'http://localhost:3000',
+  'http://127.0.0.1:5173',
+  'http://127.0.0.1:3000',
+  // Additional from env (space-separated list)
+  ...(process.env.FRONTEND_URL ? process.env.FRONTEND_URL.split(',').map((u) => u.trim()) : []),
+];
+
 app.use(
   cors({
-    origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+    origin: (origin, callback) => {
+      // Allow requests with no origin (mobile apps, curl, Postman)
+      if (!origin) return callback(null, true);
+
+      // Allow any *.trycloudflare.com or *.cloudflare.com subdomain
+      if (/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(origin)) {
+        return callback(null, true);
+      }
+      if (/^https:\/\/[a-z0-9-]+\.cloudflare\.com$/.test(origin)) {
+        return callback(null, true);
+      }
+
+      // Allow explicit allowlist
+      if (ALLOWED_ORIGINS.includes(origin)) {
+        return callback(null, true);
+      }
+
+      callback(new Error(`CORS: Origin '${origin}' not allowed`));
+    },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'cf-connecting-ip', 'x-forwarded-for'],
   })
 );
 

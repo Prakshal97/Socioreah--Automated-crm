@@ -9,7 +9,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import {
   LayoutDashboard, Users, Megaphone, Mail, Sparkles, Calendar,
   BarChart3, Contact, FileText, Settings, Zap, ChevronLeft,
-  ChevronRight, ListTodo, UserCircle, Server, Kanban, Bell, Target
+  ChevronRight, ListTodo, UserCircle, Server, Kanban, Bell, Target, Share2
 } from 'lucide-react';
 
 interface NavItem {
@@ -36,6 +36,7 @@ const NAV_ITEMS: NavItem[] = [
 ];
 
 const BOTTOM_ITEMS: NavItem[] = [
+  { label: 'Local Sharing', path: '/settings/local-sharing', icon: Share2 },
   { label: 'SMTP Settings', path: '/settings/smtp', icon: Server, roles: ['ADMIN', 'MANAGER'] },
   { label: 'OpenAI Settings', path: '/settings/openai', icon: Zap, roles: ['ADMIN', 'MANAGER'] },
   { label: 'Users', path: '/users', icon: Users, roles: ['ADMIN', 'MANAGER'] },

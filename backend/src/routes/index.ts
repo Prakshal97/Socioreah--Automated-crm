@@ -16,6 +16,7 @@ import reportsRoutes from '../modules/reports/reports.routes';
 import emailsRoutes from '../modules/ai/emails.routes';
 import leadFinderRoutes from '../modules/leadFinder/leadFinder.routes';
 import whatsappRoutes from '../modules/whatsapp/whatsapp.routes';
+import systemRoutes from '../modules/system/system.routes';
 
 const router = Router();
 
@@ -32,5 +33,6 @@ router.use('/reports', reportsRoutes);
 router.use('/emails', emailsRoutes);
 router.use('/lead-finder', leadFinderRoutes);
 router.use('/whatsapp', whatsappRoutes);
+router.use('/system', systemRoutes);
 
 export default router;

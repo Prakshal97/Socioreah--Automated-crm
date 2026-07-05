@@ -6,7 +6,8 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { ApiResponse } from '../types';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+
 
 export const api = axios.create({
   baseURL: `${API_BASE_URL}/api`,
@@ -190,6 +191,11 @@ export const whatsappApi = {
     api.patch(`/whatsapp/${id}/reply-status`, { replyStatus }),
   getByLead: (leadId: string) => api.get(`/whatsapp/lead/${leadId}`),
   getAnalytics: () => api.get('/whatsapp/analytics'),
+};
+
+// ─── System / Health API ────────────────────────────────────────────────────────────────
+export const systemApi = {
+  getStatus: () => api.get('/system/status'),
 };
 
 export default api;

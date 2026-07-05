@@ -29,6 +29,7 @@ import SMTPSettings from './pages/SMTPSettings';
 import OpenAISettings from './pages/OpenAISettings';
 import Reports from './pages/Reports';
 import CalendarPage from './pages/Calendar';
+import LocalSharing from './pages/LocalSharing';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -80,6 +81,7 @@ function AppRoutes() {
         <Route path="profile" element={<Profile />} />
         <Route path="settings/smtp" element={<SMTPSettings />} />
         <Route path="settings/openai" element={<OpenAISettings />} />
+        <Route path="settings/local-sharing" element={<LocalSharing />} />
       </Route>
 
       {/* Fallback */}
