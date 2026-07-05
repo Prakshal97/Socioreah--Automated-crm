@@ -1,0 +1,46 @@
+# ─── Dependencies ──────────────────────────────────────────────────────────────
+node_modules/
+.pnp
+.pnp.js
+
+# ─── Environment / Secrets ─────────────────────────────────────────────────────
+.env
+.env.local
+.env.development
+.env.production
+.env.staging
+*.env
+
+# ─── Build Outputs ─────────────────────────────────────────────────────────────
+dist/
+build/
+out/
+
+# ─── Prisma ────────────────────────────────────────────────────────────────────
+backend/node_modules/.prisma/
+# Keep migrations tracked (they're safe — no secrets)
+
+# ─── Logs ──────────────────────────────────────────────────────────────────────
+*.log
+logs/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ─── OS Files ──────────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ─── Editor ────────────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ─── TypeScript Cache ──────────────────────────────────────────────────────────
+*.tsbuildinfo
+
+# ─── Coverage ──────────────────────────────────────────────────────────────────
+coverage/

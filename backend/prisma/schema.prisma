@@ -1,0 +1,787 @@
+// This is your Prisma schema file for SocioReach CRM
+// Database: MySQL
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ────────────────────────────────────────────────────────────────────
+
+enum Role {
+  ADMIN
+  MANAGER
+  SALES_EXECUTIVE
+}
+
+enum LeadStatus {
+  ACTIVE
+  INACTIVE
+  ARCHIVED
+}
+
+enum LeadPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum PipelineStage {
+  NEW
+  CONTACTED
+  EMAIL_SENT
+  OPENED
+  REPLIED
+  INTERESTED
+  MEETING_SCHEDULED
+  PROPOSAL_SENT
+  WON
+  LOST
+}
+
+enum CampaignStatus {
+  DRAFT
+  SCHEDULED
+  RUNNING
+  COMPLETED
+  PAUSED
+}
+
+enum EmailStatus {
+  QUEUED
+  SENT
+  DELIVERED
+  OPENED
+  CLICKED
+  REPLIED
+  BOUNCED
+  SPAM
+  FAILED
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum ActivityType {
+  EMAIL_SENT
+  EMAIL_OPENED
+  EMAIL_REPLIED
+  NOTE_ADDED
+  CALL_LOGGED
+  MEETING_SCHEDULED
+  TASK_CREATED
+  TASK_COMPLETED
+  STATUS_CHANGED
+  STAGE_CHANGED
+  FILE_UPLOADED
+  LEAD_CREATED
+  LEAD_UPDATED
+  WHATSAPP_GENERATED
+  WHATSAPP_OPENED
+  WHATSAPP_COPIED
+  WHATSAPP_SEND_CONFIRMED
+  WHATSAPP_REPLIED
+}
+
+enum FollowUpStatus {
+  PENDING
+  SENT
+  SKIPPED
+  CANCELLED
+}
+
+enum SMTPEncryption {
+  NONE
+  TLS
+  SSL
+  STARTTLS
+}
+
+enum SMTPProvider {
+  CUSTOM
+  GMAIL
+  ZOHO
+  MAILGUN
+  AMAZON_SES
+}
+
+enum NotificationType {
+  REPLY_RECEIVED
+  FOLLOW_UP_DUE
+  LEAD_INTERESTED
+  CAMPAIGN_COMPLETED
+  TASK_DUE
+  SYSTEM
+}
+
+// ─── Models ───────────────────────────────────────────────────────────────────
+
+model Organization {
+  id               String   @id @default(uuid())
+  name             String
+  logo             String?
+  brandColor       String?  @map("brand_color")
+  website          String?
+  email            String?
+  phone            String?
+  address          String?  @db.Text
+  currency         String   @default("INR")
+  timezone         String   @default("Asia/Kolkata")
+  subscriptionPlan String   @default("FREE") @map("subscription_plan")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  users User[]
+
+  @@map("organizations")
+}
+
+model User {
+  id             String    @id @default(uuid())
+  organizationId String?   @map("organization_id")
+  name           String
+  email          String    @unique
+  password       String
+  role           Role      @default(SALES_EXECUTIVE)
+  avatar         String?
+  phone          String?
+  isActive       Boolean   @default(true)
+  lastLoginAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  // Relations
+  organization      Organization?    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  assignedLeads     Lead[]           @relation("AssignedTo")
+  createdLeads      Lead[]           @relation("CreatedBy")
+  tasks             Task[]           @relation("AssignedTo")
+  createdTasks      Task[]           @relation("CreatedBy")
+  activities        Activity[]
+  notifications     Notification[]
+  campaigns         Campaign[]
+  whatsappMessages  WhatsAppMessage[]
+
+  @@index([organizationId])
+  @@map("users")
+}
+
+model Lead {
+  id             String        @id @default(uuid())
+  doctorName     String        @map("doctor_name")
+  clinicName     String?       @map("clinic_name")
+  specialization String?
+  email          String        @unique
+  phone          String?
+  whatsapp       String?
+  city           String?
+  state          String?
+  website        String?
+  googleRating   Float?        @map("google_rating")
+  reviews        Int?
+  instagram      String?
+  status         LeadStatus    @default(ACTIVE)
+  priority       LeadPriority  @default(MEDIUM)
+  pipelineStage  PipelineStage @default(NEW) @map("pipeline_stage")
+  notes          String?       @db.Text
+  tags           Json? // Array of strings stored as JSON
+  websiteScore   Int?          @map("website_score") // 0-100
+  seoScore       Int?          @map("seo_score") // 0-100
+  socialScore    Int?          @map("social_score") // 0-100
+  leadScore      Int?          @default(0) @map("lead_score") // computed AI score
+  isDuplicate    Boolean       @default(false) @map("is_duplicate")
+  sourceFile     String?       @map("source_file") // import file name
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+
+  // Foreign keys
+  assignedToId String? @map("assigned_to_id")
+  createdById  String? @map("created_by_id")
+
+  // Relations
+  assignedTo       User?              @relation("AssignedTo", fields: [assignedToId], references: [id], onDelete: SetNull)
+  createdBy        User?              @relation("CreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  emailLogs        EmailLog[]
+  followUps        FollowUp[]
+  tasks            Task[]
+  activities       Activity[]
+  campaignLeads    CampaignLead[]
+  whatsappMessages WhatsAppMessage[]
+
+  @@index([email])
+  @@index([pipelineStage])
+  @@index([assignedToId])
+  @@index([status])
+  @@map("leads")
+}
+
+model EmailTemplate {
+  id        String   @id @default(uuid())
+  name      String
+  subject   String
+  body      String   @db.LongText // Rich HTML content
+  preview   String?  @db.Text
+  variables Json? // Available template variables
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  campaigns Campaign[]
+  followUps FollowUp[]
+
+  @@map("email_templates")
+}
+
+model Campaign {
+  id            String         @id @default(uuid())
+  name          String
+  description   String?
+  status        CampaignStatus @default(DRAFT)
+  scheduledAt   DateTime?      @map("scheduled_at")
+  startedAt     DateTime?      @map("started_at")
+  completedAt   DateTime?      @map("completed_at")
+  fromName      String?        @map("from_name")
+  fromEmail     String?        @map("from_email")
+  replyTo       String?        @map("reply_to")
+  rateLimit     Int            @default(50) @map("rate_limit") // emails per hour
+  followUpDays1 Int            @default(3) @map("follow_up_days_1")
+  followUpDays2 Int            @default(7) @map("follow_up_days_2")
+  closeDays     Int            @default(14) @map("close_days")
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+
+  // Foreign keys
+  templateId  String? @map("template_id")
+  createdById String? @map("created_by_id")
+
+  // Relations
+  template  EmailTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  createdBy User?          @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  leads     CampaignLead[]
+  emailLogs EmailLog[]
+
+  @@map("campaigns")
+}
+
+model CampaignLead {
+  id            String    @id @default(uuid())
+  customSubject String?   @map("custom_subject") @db.Text
+  customBody    String?   @map("custom_body") @db.LongText // AI personalized
+  sentAt        DateTime? @map("sent_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  // Foreign keys
+  campaignId String @map("campaign_id")
+  leadId     String @map("lead_id")
+
+  // Relations
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  lead     Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, leadId])
+  @@map("campaign_leads")
+}
+
+model EmailLog {
+  id         String      @id @default(uuid())
+  subject    String?
+  body       String?     @db.LongText
+  status     EmailStatus @default(QUEUED)
+  trackingId String?     @unique @map("tracking_id")
+  sentAt     DateTime?   @map("sent_at")
+  openedAt   DateTime?   @map("opened_at")
+  clickedAt  DateTime?   @map("clicked_at")
+  repliedAt  DateTime?   @map("replied_at")
+  bouncedAt  DateTime?   @map("bounced_at")
+  errorMsg   String?     @map("error_msg")
+  isFollowUp Boolean     @default(false) @map("is_follow_up")
+  followUpNo Int?        @map("follow_up_no")
+  createdAt  DateTime    @default(now()) @map("created_at")
+
+  // Foreign keys
+  leadId     String  @map("lead_id")
+  campaignId String? @map("campaign_id")
+
+  // Relations
+  lead     Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  campaign Campaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+
+  @@index([leadId])
+  @@index([campaignId])
+  @@index([trackingId])
+  @@index([status])
+  @@map("email_logs")
+}
+
+model FollowUp {
+  id             String         @id @default(uuid())
+  sequenceNumber Int            @map("sequence_number")
+  scheduledAt    DateTime       @map("scheduled_at")
+  sentAt         DateTime?      @map("sent_at")
+  status         FollowUpStatus @default(PENDING)
+  createdAt      DateTime       @default(now()) @map("created_at")
+  updatedAt      DateTime       @updatedAt @map("updated_at")
+
+  // Foreign keys
+  leadId     String  @map("lead_id")
+  templateId String? @map("template_id")
+
+  // Relations
+  lead     Lead           @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  template EmailTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+
+  @@index([leadId])
+  @@index([scheduledAt])
+  @@index([status])
+  @@map("follow_ups")
+}
+
+model Task {
+  id          String       @id @default(uuid())
+  title       String
+  description String?      @db.Text
+  priority    TaskPriority @default(MEDIUM)
+  dueDate     DateTime?    @map("due_date")
+  completed   Boolean      @default(false)
+  completedAt DateTime?    @map("completed_at")
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+
+  // Foreign keys
+  leadId       String? @map("lead_id")
+  assignedToId String? @map("assigned_to_id")
+  createdById  String? @map("created_by_id")
+
+  // Relations
+  lead       Lead? @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  assignedTo User? @relation("AssignedTo", fields: [assignedToId], references: [id], onDelete: SetNull)
+  createdBy  User? @relation("CreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([leadId])
+  @@index([assignedToId])
+  @@index([dueDate])
+  @@map("tasks")
+}
+
+model Activity {
+  id          String       @id @default(uuid())
+  type        ActivityType
+  description String       @db.Text
+  metadata    Json? // Extra data (email subject, old/new stage, etc.)
+  createdAt   DateTime     @default(now()) @map("created_at")
+
+  // Foreign keys
+  leadId String  @map("lead_id")
+  userId String? @map("user_id")
+
+  // Relations
+  lead Lead  @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([leadId])
+  @@index([createdAt])
+  @@map("activities")
+}
+
+model SMTPConfig {
+  id         String         @id @default(uuid())
+  name       String
+  provider   SMTPProvider   @default(CUSTOM)
+  host       String
+  port       Int
+  username   String
+  password   String         @db.Text // encrypted
+  encryption SMTPEncryption @default(TLS)
+  fromName   String         @map("from_name")
+  fromEmail  String         @map("from_email")
+  isDefault  Boolean        @default(false) @map("is_default")
+  isActive   Boolean        @default(true) @map("is_active")
+  createdAt  DateTime       @default(now()) @map("created_at")
+  updatedAt  DateTime       @updatedAt @map("updated_at")
+
+  @@map("smtp_configs")
+}
+
+model OpenAIConfig {
+  id           String   @id @default(uuid())
+  apiKey       String   @map("api_key") @db.Text // encrypted
+  model        String   @default("gpt-4o-mini")
+  temperature  Float    @default(0.7)
+  maxTokens    Int      @default(1000) @map("max_tokens")
+  systemPrompt String   @map("system_prompt") @db.LongText
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@map("openai_configs")
+}
+
+model Notification {
+  id        String           @id @default(uuid())
+  type      NotificationType
+  title     String
+  message   String           @db.Text
+  isRead    Boolean          @default(false) @map("is_read")
+  metadata  Json?
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  // Foreign keys
+  userId String @map("user_id")
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([isRead])
+  @@map("notifications")
+}
+
+// ─── Lead Finder Module ────────────────────────────────────────────────────────
+
+enum DiscoveryStatus {
+  DISCOVERED
+  ANALYZING
+  ANALYZED
+  IMPORTED
+  SKIPPED
+}
+
+enum JobStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+model LeadDiscovery {
+  id               String          @id @default(uuid())
+  doctorName       String          @map("doctor_name")
+  clinicName       String?         @map("clinic_name")
+  specialization   String?
+  city             String?
+  state            String?
+  country          String?         @default("India")
+  phone            String?
+  email            String?
+  website          String?
+  googleRating     Float?          @map("google_rating")
+  reviews          Int?
+  instagram        String?
+  facebook         String?
+  address          String?         @db.Text
+  mapsUrl          String?         @map("maps_url") @db.Text
+  status           DiscoveryStatus @default(DISCOVERED)
+  leadScore        Int?            @default(0) @map("lead_score")
+  digitalMaturity  Int?            @default(0) @map("digital_maturity")
+  emailReady       Boolean         @default(false) @map("email_ready")
+  emailReadyReason String?         @map("email_ready_reason")
+  searchQuery      String?         @map("search_query")
+  provider         String?         @default("mock")
+  placeId          String?         @unique @map("place_id")
+  importedLeadId   String?         @map("imported_lead_id")
+  createdAt        DateTime        @default(now()) @map("created_at")
+  updatedAt        DateTime        @updatedAt @map("updated_at")
+
+  // Relations
+  analysis        LeadAnalysis?
+  websiteAudits   WebsiteAudit[]
+  socialAudit     SocialAudit?
+  googleAudit     GoogleBusinessAudit?
+  scoreHistory    LeadScoreHistory[]
+  backgroundJobs  BackgroundJob[]
+  websiteSnapshot WebsiteSnapshot?
+  opportunities   Opportunity[]
+
+  @@index([status])
+  @@index([leadScore])
+  @@index([city])
+  @@index([specialization])
+  @@map("lead_discoveries")
+}
+
+model LeadScoringRule {
+  id          String   @id @default(uuid())
+  name        String
+  condition   String   @unique // rule code key e.g. "NO_WEBSITE"
+  weight      Int      @default(0)
+  enabled     Boolean  @default(true)
+  description String?
+  category    String? // e.g. "website", "social", "gmb"
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("lead_scoring_rules")
+}
+
+model LeadAnalysis {
+  id                 String   @id @default(uuid())
+  leadDiscoveryId    String   @unique @map("lead_discovery_id")
+  closingProbability Float?   @map("closing_probability")
+  suggestedServices  Json?    @map("suggested_services") // breakdown of services
+  potentialLtv       Float?   @map("potential_ltv")
+  revenueBreakdown   Json?    @map("revenue_breakdown") // {website: 35000, seo: 20000, ...}
+  insights           String?  @db.LongText
+  recommendation     String? // "Excellent Prospect" | "Good Prospect" | "Average" | "Skip"
+  bestHook           String?  @map("best_hook")
+  bestCta            String?  @map("best_cta")
+  expectedReplyRate  Float?   @map("expected_reply_rate")
+  emailDifficulty    String?  @map("email_difficulty") // Easy/Medium/Hard
+  competitors        Json? // comparison data
+  opportunities      Json? // detected marketing opportunities
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  lead LeadDiscovery @relation(fields: [leadDiscoveryId], references: [id], onDelete: Cascade)
+
+  @@map("lead_analyses")
+}
+
+model WebsiteAudit {
+  id                String   @id @default(uuid())
+  leadDiscoveryId   String   @map("lead_discovery_id")
+  ssl               Boolean  @default(false)
+  domainAge         String?  @map("domain_age")
+  responsive        Boolean  @default(false)
+  pageSpeed         Int?     @map("page_speed") // 0-100
+  metaTitle         String?  @map("meta_title") @db.Text
+  metaDescription   String?  @map("meta_description") @db.Text
+  brokenLinks       Int?     @default(0) @map("broken_links")
+  technology        String?
+  cms               String?
+  pageCount         Int?     @map("page_count")
+  hasContactForm    Boolean  @default(false) @map("has_contact_form")
+  hasAppointment    Boolean  @default(false) @map("has_appointment")
+  hasBlog           Boolean  @default(false) @map("has_blog")
+  hasGA             Boolean  @default(false) @map("has_ga")
+  hasFB             Boolean  @default(false) @map("has_fb")
+  hasGTM            Boolean  @default(false) @map("has_gtm")
+  seoQuality        String?  @map("seo_quality") // "Poor" | "Average" | "Good" | "Excellent"
+  websiteScore      Int?     @default(0) @map("website_score") // 0-100
+  screenshotDesktop String?  @map("screenshot_desktop")
+  screenshotMobile  String?  @map("screenshot_mobile")
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  // Relations
+  lead LeadDiscovery @relation(fields: [leadDiscoveryId], references: [id], onDelete: Cascade)
+
+  @@index([leadDiscoveryId])
+  @@map("website_audits")
+}
+
+model SocialAudit {
+  id                     String    @id @default(uuid())
+  leadDiscoveryId        String    @unique @map("lead_discovery_id")
+  instagramFollowers     Int?      @map("instagram_followers")
+  instagramFollowing     Int?      @map("instagram_following")
+  instagramPosts         Int?      @map("instagram_posts")
+  instagramEngagement    Float?    @map("instagram_engagement")
+  instagramLastActive    DateTime? @map("instagram_last_active")
+  instagramBio           String?   @map("instagram_bio") @db.Text
+  instagramWebsite       String?   @map("instagram_website")
+  facebookFollowers      Int?      @map("facebook_followers")
+  facebookRecentActivity String?   @map("facebook_recent_activity")
+  createdAt              DateTime  @default(now()) @map("created_at")
+  updatedAt              DateTime  @updatedAt @map("updated_at")
+
+  // Relations
+  lead LeadDiscovery @relation(fields: [leadDiscoveryId], references: [id], onDelete: Cascade)
+
+  @@map("social_audits")
+}
+
+model GoogleBusinessAudit {
+  id                String   @id @default(uuid())
+  leadDiscoveryId   String   @unique @map("lead_discovery_id")
+  rating            Float?
+  reviewsCount      Int?     @map("reviews_count")
+  openingHours      String?  @map("opening_hours") @db.Text
+  businessCategory  String?  @map("business_category")
+  photosCount       Int?     @map("photos_count")
+  questionsAnswered Int?     @map("questions_answered")
+  claimed           Boolean? @default(false)
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  lead LeadDiscovery @relation(fields: [leadDiscoveryId], references: [id], onDelete: Cascade)
+
+  @@map("google_business_audits")
+}
+
+model LeadScoreHistory {
+  id              String   @id @default(uuid())
+  leadDiscoveryId String   @map("lead_discovery_id")
+  leadScore       Int      @map("lead_score")
+  digitalMaturity Int      @map("digital_maturity")
+  reason          String?  @db.Text
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  // Relations
+  lead LeadDiscovery @relation(fields: [leadDiscoveryId], references: [id], onDelete: Cascade)
+
+  @@index([leadDiscoveryId])
+  @@map("lead_score_history")
+}
+
+model BackgroundJob {
+  id              String    @id @default(uuid())
+  leadDiscoveryId String?   @map("lead_discovery_id")
+  type            String // "FULL_ANALYSIS" | "WEBSITE_AUDIT" | "SOCIAL_AUDIT" | "SCORE"
+  status          JobStatus @default(PENDING)
+  error           String?   @db.Text
+  metadata        Json?
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  // Relations
+  lead LeadDiscovery? @relation(fields: [leadDiscoveryId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@index([leadDiscoveryId])
+  @@map("background_jobs")
+}
+
+// ─── Enterprise Modules ───────────────────────────────────────────────────────
+
+model Provider {
+  id         String    @id @default(uuid())
+  name       String
+  type       String
+  enabled    Boolean   @default(true)
+  priority   Int       @default(0)
+  dailyQuota Int       @default(100) @map("daily_quota")
+  usedToday  Int       @default(0) @map("used_today")
+  status     String    @default("ACTIVE")
+  lastSync   DateTime? @map("last_sync")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  @@map("providers")
+}
+
+model SearchCache {
+  id          String   @id @default(uuid())
+  query       String
+  city        String?
+  provider    String
+  resultCount Int      @default(0) @map("result_count")
+  cachedUntil DateTime @map("cached_until")
+  jsonPayload Json     @map("json_payload")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([query, city, provider])
+  @@map("search_cache")
+}
+
+model WebsiteSnapshot {
+  id              String   @id @default(uuid())
+  leadDiscoveryId String   @unique @map("lead_discovery_id")
+  desktopImage    String?  @map("desktop_image")
+  mobileImage     String?  @map("mobile_image")
+  capturedAt      DateTime @default(now()) @map("captured_at")
+
+  lead LeadDiscovery @relation(fields: [leadDiscoveryId], references: [id], onDelete: Cascade)
+
+  @@map("website_snapshots")
+}
+
+model Opportunity {
+  id              String   @id @default(uuid())
+  leadDiscoveryId String   @map("lead_discovery_id")
+  category        String
+  severity        String   @default("MEDIUM")
+  revenue         Float?
+  confidence      Float?
+  generatedBy     String?  @map("generated_by")
+  resolved        Boolean  @default(false)
+  assignedTo      String?  @map("assigned_to")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  lead LeadDiscovery @relation(fields: [leadDiscoveryId], references: [id], onDelete: Cascade)
+
+  @@index([leadDiscoveryId])
+  @@map("opportunities")
+}
+
+model KnowledgeDocument {
+  id        String   @id @default(uuid())
+  title     String
+  type      String // "CASE_STUDY", "PROPOSAL", "EMAIL"
+  content   String   @db.LongText
+  metadata  Json?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("knowledge_documents")
+}
+
+model PromptVersion {
+  id           String   @id @default(uuid())
+  name         String
+  version      Int      @default(1)
+  status       String   @default("DRAFT") // "DRAFT", "ACTIVE", "ARCHIVED"
+  temperature  Float    @default(0.7)
+  model        String   @default("gpt-4o-mini")
+  maxTokens    Int      @default(1000) @map("max_tokens")
+  systemPrompt String   @map("system_prompt") @db.LongText
+  userPrompt   String   @map("user_prompt") @db.LongText
+  createdBy    String?  @map("created_by")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@unique([name, version])
+  @@map("prompt_versions")
+}
+
+// ─── WhatsApp Module ───────────────────────────────────────────────────────────
+
+enum WhatsAppStatus {
+  GENERATED
+  OPENED
+  CONFIRMED
+  REPLIED
+}
+
+enum WhatsAppReplyStatus {
+  REPLIED
+  NO_REPLY
+  INTERESTED
+  MEETING_BOOKED
+  NOT_INTERESTED
+}
+
+model WhatsAppMessage {
+  id               String                @id @default(uuid())
+  leadId           String                @map("lead_id")
+  generatedMessage String                @db.LongText @map("generated_message")
+  editedMessage    String?               @db.LongText @map("edited_message")
+  status           WhatsAppStatus        @default(GENERATED)
+  tone             String?
+  phoneUsed        String?               @map("phone_used")
+  waUrl            String?               @db.Text @map("wa_url")
+  createdAt        DateTime              @default(now()) @map("created_at")
+  openedAt         DateTime?             @map("opened_at")
+  sentConfirmedAt  DateTime?             @map("sent_confirmed_at")
+  replyStatus      WhatsAppReplyStatus?  @map("reply_status")
+  createdById      String?               @map("created_by_id")
+
+  // Relations
+  lead      Lead  @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  createdBy User? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([leadId])
+  @@index([status])
+  @@map("whatsapp_messages")
+}
